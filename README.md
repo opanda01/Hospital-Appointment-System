@@ -1,4 +1,4 @@
-# Hospital Appointment System
+﻿# Hospital Appointment System
 
 A desktop application built with C# and Windows Forms (.NET 8) that allows patients to schedule hospital appointments. Appointment data is persisted locally using XML.
 
@@ -59,12 +59,12 @@ This project was developed as a practical exercise in C# application development
 
 ```
 Hastane_Randevu/
-??? Form1.cs                  # Main form logic and event handlers
-??? Form1.Designer.cs         # Auto-generated UI layout code
-??? Form1.resx                # Form resource file
-??? Program.cs                # Application entry point
-??? Hastane_Randevu.csproj    # Project configuration file
-??? randevular.xml            # Auto-generated appointment data file (runtime)
+├── Form1.cs                  # Main form logic and event handlers
+├── Form1.Designer.cs         # Auto-generated UI layout code
+├── Form1.resx                # Form resource file
+├── Program.cs                # Application entry point
+├── Hastane_Randevu.csproj    # Project configuration file
+└── randevular.xml            # Auto-generated appointment data file (runtime)
 ```
 
 ---

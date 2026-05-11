@@ -29,6 +29,7 @@ namespace Hastane_Randevu
             randevuAl.Click += RandevuAl_Click;
         }
 
+        // ── XML dosyası yoksa oluştur ──────────────────────────────────────────
         private void XmlDosyaOlustur()
         {
             if (!File.Exists(xmlDosyaYolu))
@@ -37,6 +38,7 @@ namespace Hastane_Randevu
             }
         }
 
+        // ── Poliklinikleri ComboBox'a yükle ───────────────────────────────────
         private void PoliklinikleriYukle()
         {
             cmbPoliklinik.Items.Clear();
@@ -45,6 +47,7 @@ namespace Hastane_Randevu
             cmbPoliklinik.SelectedIndexChanged += CmbPoliklinik_SelectedIndexChanged;
         }
 
+        // ── 08:00 – 17:00 arası 10'ar dakikalık randevu saatlerini yükle ──────
         private void SaatleriYukle()
         {
             cmbSaat.Items.Clear();
@@ -55,6 +58,7 @@ namespace Hastane_Randevu
             cmbSaat.SelectedIndex = 0;
         }
 
+        // ── Poliklinik değişince doktorları filtrele ───────────────────────────
         private void CmbPoliklinik_SelectedIndexChanged(object sender, EventArgs e)
         {
             cmbDoktor.Items.Clear();
@@ -68,6 +72,7 @@ namespace Hastane_Randevu
             }
         }
 
+        // ── Sonraki sıra numarasını hesapla ve göster ─────────────────────────
         private int SonrakiId()
         {
             var doc = XDocument.Load(xmlDosyaYolu);
@@ -85,6 +90,7 @@ namespace Hastane_Randevu
             lblSiraNo.Text = SonrakiId().ToString();
         }
 
+        // ── Randevu Al butonu ──────────────────────────────────────────────────
         private void RandevuAl_Click(object sender, EventArgs e)
         {
             if (string.IsNullOrWhiteSpace(txtAd.Text) ||
@@ -128,6 +134,7 @@ namespace Hastane_Randevu
             SiraNoGuncelle();
         }
 
+        // ── DataGridView'i XML'den doldur ──────────────────────────────────────
         private void DataGridiYenile()
         {
             var doc = XDocument.Load(xmlDosyaYolu);
@@ -144,6 +151,7 @@ namespace Hastane_Randevu
             dataGridView1.DataSource = liste;
         }
 
+        // ── Formu temizle ─────────────────────────────────────────────────────
         private void FormTemizle()
         {
             txtAd.Clear();
@@ -158,3 +166,5 @@ namespace Hastane_Randevu
         private void comboBox1_SelectedIndexChanged(object sender, EventArgs e) { }
     }
 }
+
+
