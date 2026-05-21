@@ -54,6 +54,7 @@
             dataGridView1.RowHeadersWidth = 51;
             dataGridView1.Size = new Size(800, 188);
             dataGridView1.TabIndex = 0;
+            dataGridView1.CellContentClick += dataGridView1_CellContentClick;
             // 
             // txtAd
             // 

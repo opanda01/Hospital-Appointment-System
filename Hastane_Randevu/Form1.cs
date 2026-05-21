@@ -7,7 +7,6 @@ namespace Hastane_Randevu
         private readonly string xmlDosyaYolu = Path.Combine(
             AppDomain.CurrentDomain.BaseDirectory, "randevular.xml");
 
-        
         private readonly Dictionary<string, List<string>> poliklinikDoktorlar = new()
         {
             { "Kardiyoloji",    new List<string> { "Dr. Ahmet Yılmaz", "Dr. Fatma Kaya" } },
@@ -29,7 +28,6 @@ namespace Hastane_Randevu
             randevuAl.Click += RandevuAl_Click;
         }
 
-        // ── XML dosyası yoksa oluştur ──────────────────────────────────────────
         private void XmlDosyaOlustur()
         {
             if (!File.Exists(xmlDosyaYolu))
@@ -38,7 +36,6 @@ namespace Hastane_Randevu
             }
         }
 
-        // ── Poliklinikleri ComboBox'a yükle ───────────────────────────────────
         private void PoliklinikleriYukle()
         {
             cmbPoliklinik.Items.Clear();
@@ -47,9 +44,11 @@ namespace Hastane_Randevu
             cmbPoliklinik.SelectedIndexChanged += CmbPoliklinik_SelectedIndexChanged;
         }
 
-        // ── 08:00 – 17:00 arası 10'ar dakikalık randevu saatlerini yükle ──────
         private void SaatleriYukle()
         {
+            cmbSaat.DrawMode = DrawMode.OwnerDrawFixed;
+            cmbSaat.DrawItem += CmbSaat_DrawItem;
+
             cmbSaat.Items.Clear();
             var baslangic = new TimeSpan(8, 0, 0);
             var bitis     = new TimeSpan(17, 0, 0);
@@ -58,7 +57,69 @@ namespace Hastane_Randevu
             cmbSaat.SelectedIndex = 0;
         }
 
-        // ── Poliklinik değişince doktorları filtrele ───────────────────────────
+        private void SaatleriGuncelle(string poliklinik, string doktor)
+        {
+            var doc = XDocument.Load(xmlDosyaYolu);
+            var doluSaatler = doc.Root!.Elements("Randevu")
+                .Where(r => (string)r.Element("Poliklinik")! == poliklinik &&
+                            (string)r.Element("Doktor")!     == doktor)
+                .Select(r => (string)r.Element("RandevuSaati")!)
+                .ToHashSet();
+
+            string? mevcutSecim = cmbSaat.SelectedItem?.ToString()
+                                         ?.Replace(" (Dolu)", "");
+
+            cmbSaat.Items.Clear();
+            var baslangic = new TimeSpan(8, 0, 0);
+            var bitis     = new TimeSpan(17, 0, 0);
+            for (var t = baslangic; t <= bitis; t = t.Add(TimeSpan.FromMinutes(10)))
+            {
+                string saat = t.ToString(@"hh\:mm");
+                cmbSaat.Items.Add(doluSaatler.Contains(saat) ? $"{saat} (Dolu)" : saat);
+            }
+
+            int hedefIndex = 0;
+            for (int i = 0; i < cmbSaat.Items.Count; i++)
+            {
+                string item = cmbSaat.Items[i]!.ToString()!;
+                if (item == mevcutSecim || item.StartsWith(mevcutSecim + " "))
+                {
+                    hedefIndex = i;
+                    break;
+                }
+            }
+            cmbSaat.SelectedIndex = hedefIndex;
+        }
+
+        private void CmbSaat_DrawItem(object? sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0) return;
+
+            string text    = cmbSaat.Items[e.Index]!.ToString()!;
+            bool   dolu    = text.EndsWith(" (Dolu)");
+            bool   secili  = (e.State & DrawItemState.Selected) != 0;
+
+            Color arkaplan = secili ? SystemColors.Highlight : SystemColors.Window;
+            Color yazi     = dolu ? Color.Red : (secili ? SystemColors.HighlightText : SystemColors.WindowText);
+
+            Font? olusturulanFont = dolu
+                ? new Font(e.Font!, e.Font!.Style | FontStyle.Strikeout)
+                : null;
+
+            Font font = olusturulanFont ?? e.Font!;
+
+            try
+            {
+                e.Graphics.FillRectangle(new SolidBrush(arkaplan), e.Bounds);
+                e.Graphics.DrawString(text, font, new SolidBrush(yazi),
+                    e.Bounds, StringFormat.GenericDefault);
+            }
+            finally
+            {
+                olusturulanFont?.Dispose();
+            }
+        }
+
         private void CmbPoliklinik_SelectedIndexChanged(object sender, EventArgs e)
         {
             cmbDoktor.Items.Clear();
@@ -70,9 +131,16 @@ namespace Hastane_Randevu
                 if (cmbDoktor.Items.Count > 0)
                     cmbDoktor.SelectedIndex = 0;
             }
+            cmbDoktor.SelectedIndexChanged += CmbDoktor_SelectedIndexChanged;
         }
 
-        // ── Sonraki sıra numarasını hesapla ve göster ─────────────────────────
+        private void CmbDoktor_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (cmbPoliklinik.SelectedItem is string poliklinik &&
+                cmbDoktor.SelectedItem is string doktor)
+                SaatleriGuncelle(poliklinik, doktor);
+        }
+
         private int SonrakiId()
         {
             var doc = XDocument.Load(xmlDosyaYolu);
@@ -90,7 +158,6 @@ namespace Hastane_Randevu
             lblSiraNo.Text = SonrakiId().ToString();
         }
 
-        // ── Randevu Al butonu ──────────────────────────────────────────────────
         private void RandevuAl_Click(object sender, EventArgs e)
         {
             if (string.IsNullOrWhiteSpace(txtAd.Text) ||
@@ -113,16 +180,29 @@ namespace Hastane_Randevu
                 return;
             }
 
+            string secilenPoliklinik = cmbPoliklinik.SelectedItem.ToString()!;
+            string secilenDoktor    = cmbDoktor.SelectedItem.ToString()!;
+            string secilenSaatRaw   = cmbSaat.SelectedItem?.ToString() ?? "--";
+
+            if (secilenSaatRaw.EndsWith(" (Dolu)"))
+            {
+                MessageBox.Show("Seçilen saat dolu. Lütfen müsait bir saat seçiniz.",
+                    "Randevu Çakışması", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string secilenSaat = secilenSaatRaw;
+
             int yeniId = SonrakiId();
 
             var doc = XDocument.Load(xmlDosyaYolu);
             doc.Root!.Add(new XElement("Randevu",
-                new XElement("SiraNo",      yeniId),
-                new XElement("Ad",          txtAd.Text.Trim()),
-                new XElement("Soyad",       txtSoyad.Text.Trim()),
-                new XElement("Poliklinik",  cmbPoliklinik.SelectedItem.ToString()),
-                new XElement("Doktor",      cmbDoktor.SelectedItem.ToString()),
-                new XElement("RandevuSaati", cmbSaat.SelectedItem?.ToString() ?? "--")
+                new XElement("SiraNo", yeniId),
+                new XElement("Ad", txtAd.Text.Trim()),
+                new XElement("Soyad", txtSoyad.Text.Trim()),
+                new XElement("Poliklinik", secilenPoliklinik),
+                new XElement("Doktor", secilenDoktor),
+                new XElement("RandevuSaati", secilenSaat)
             ));
             doc.Save(xmlDosyaYolu);
 
@@ -132,26 +212,25 @@ namespace Hastane_Randevu
             FormTemizle();
             DataGridiYenile();
             SiraNoGuncelle();
+            SaatleriYukle();
         }
 
-        // ── DataGridView'i XML'den doldur ──────────────────────────────────────
         private void DataGridiYenile()
         {
             var doc = XDocument.Load(xmlDosyaYolu);
             var liste = doc.Root!.Elements("Randevu").Select(r => new
             {
-                SıraNo        = (int)r.Element("SiraNo")!,
-                Ad            = (string)r.Element("Ad")!,
-                Soyad         = (string)r.Element("Soyad")!,
-                Poliklinik    = (string)r.Element("Poliklinik")!,
-                Doktor        = (string)r.Element("Doktor")!,
-                RandevuSaati  = (string)r.Element("RandevuSaati")!,
+                SıraNo = (int)r.Element("SiraNo")!,
+                Ad = (string)r.Element("Ad")!,
+                Soyad = (string)r.Element("Soyad")!,
+                Poliklinik = (string)r.Element("Poliklinik")!,
+                Doktor = (string)r.Element("Doktor")!,
+                RandevuSaati = (string)r.Element("RandevuSaati")!,
             }).ToList();
 
             dataGridView1.DataSource = liste;
         }
 
-        // ── Formu temizle ─────────────────────────────────────────────────────
         private void FormTemizle()
         {
             txtAd.Clear();
@@ -164,7 +243,10 @@ namespace Hastane_Randevu
         private void label1_Click(object sender, EventArgs e) { }
 
         private void comboBox1_SelectedIndexChanged(object sender, EventArgs e) { }
+
+        private void dataGridView1_CellContentClick(object sender, DataGridViewCellEventArgs e)
+        {
+
+        }
     }
 }
-
-
